@@ -152,7 +152,6 @@
       const ids = new Set(flatLayers.map(layer => layer.id));
       const overlay = current.find(layer => !ids.has(layer.id) && layer.source !== 'seoul-business');
       const bounds = [124, 32.9, 132.1, 38.9];
-      let failed = false;
       let updateFrame = 0;
       let rasterArrived = false;
       function setCovered(covered) {
@@ -162,7 +161,7 @@
       }
       function update() {
         updateFrame = 0;
-        if (removed || failed || !map.getSource(rasterId)) return;
+        if (removed || !map.getSource(rasterId)) return;
         const view = map.getBounds();
         const zoom = map.getZoom();
         const inside = zoom >= rasterMinZoom && view.getWest() >= bounds[0] &&
@@ -171,7 +170,7 @@
         else if (rasterArrived && map.isSourceLoaded(rasterId) && !map.isMoving()) setCovered(true);
       }
       function schedule() {
-        if (!updateFrame && !failed && !removed) updateFrame = requestAnimationFrame(update);
+        if (!updateFrame && !removed) updateFrame = requestAnimationFrame(update);
       }
       function onSource(event) {
         if (event.sourceId !== rasterId) return;
@@ -183,18 +182,9 @@
         map.off('sourcedata', onSource);
         map.off('moveend', schedule);
         map.off('idle', schedule);
-        map.off('error', onError);
-      }
-      function onError(event) {
-        if (event.sourceId !== rasterId || failed) return;
-        failed = true;
-        detach();
-        setCovered(false);
-        if (map.getLayer(rasterId)) map.removeLayer(rasterId);
-        if (map.getSource(rasterId)) map.removeSource(rasterId);
       }
 
-      map.on('error', onError);
+      // MapLibre keeps successful tiles and the vector basemap covers gaps.
       map.on('sourcedata', onSource);
       map.on('moveend', schedule);
       map.on('idle', schedule);
