@@ -12,7 +12,7 @@
 #app header{position:relative;z-index:6;height:var(--header-height);padding:0 12px 0 20px;border-bottom:1px solid var(--line);background:white}
 .masthead{width:202px;max-width:calc(100% - 60px);flex:none;line-height:0}
 .masthead>svg{display:block;width:100%;height:auto;filter:grayscale(1) brightness(1.135)}
-#sync{min-width:0;max-height:44px;overflow:auto;overflow-wrap:anywhere;text-align:right;font-size:12px;color:var(--muted);margin-left:auto}
+#sync{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:8;width:max-content;max-width:calc(100% - 24px);overflow-wrap:anywhere;padding:9px 14px;border-radius:9px;background:#171717;color:white;font-size:14px;line-height:1.45;pointer-events:none}
 .headerMenu{position:relative;flex:none;margin-left:auto}
 .headerMenu svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #menuToggle{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0}
@@ -25,11 +25,9 @@
 #headerActions #approvalBtn::before,#headerActions #logout::before{content:"";position:absolute;top:-5px;left:9px;right:9px;height:1px;background:var(--line)}
 @media(max-width:740px){
   #app header{padding:0 6px 0 10px;gap:6px}
-  #sync{font-size:11px;line-height:1.25}
 }
 @media(max-width:455px){
   #app header{height:auto;min-height:var(--header-height);padding-block:4px 5px;flex-wrap:wrap;row-gap:0}
-  #sync{order:3;flex:0 0 100%;text-align:left;padding:2px 4px 2px 0;max-height:20dvh}
   .headerMenu{position:static}
   #headerActions{top:calc(100% + 5px);right:6px;max-height:calc(100dvh - 100% - 14px)}
 }
@@ -61,9 +59,19 @@
 .detailSettings summary{display:grid;place-items:center;list-style:none;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:20px;line-height:1}
 .detailSettings summary::-webkit-details-marker{display:none}
 .detailSettings summary:hover,.detailSettings[open] summary{background:#f0f0f0}
-.detailSettingsActions{position:absolute;z-index:1;top:calc(100% + 4px);right:0;min-width:150px;padding:4px;border:1px solid var(--line);border-radius:9px;background:white;box-shadow:0 4px 14px #00000022}
+.detailSettingsActions{position:absolute;z-index:1;top:calc(100% + 4px);right:0;min-width:102px;padding:4px;border:1px solid var(--line);border-radius:9px;background:white;box-shadow:0 4px 14px #00000022}
 .detailSettingsActions button{display:block;width:100%;text-align:left;border:0;font-size:14px}
 .detailSettingsActions .dangerText{color:#9a301f}
+#siteEditor form>p:first-child{font-weight:600;line-height:1.4;overflow-wrap:anywhere;margin:10px 0 14px}
+#siteEditor form>p:empty{display:none}
+#siteEditor form>label{margin:10px 0}
+#siteEditor form>.actions{gap:6px}
+#siteEditor form>.actions button{flex:auto;padding:8px 5px;font-size:13px}
+@media(max-width:340px){#siteEditor form>.actions button{font-size:12px;padding-inline:3px}}
+#siteEditor form>details{margin:8px 0 12px;font-size:14px}
+#siteEditor form>button[type="submit"]{margin-top:6px;width:100%;min-height:42px}
+#siteEditor input{font-size:16px;font-weight:400;color:var(--ink)}
+#siteEditor form>p[role="status"]{overflow-wrap:anywhere;line-height:1.4}
 .detailAddress{display:flex;align-items:baseline;gap:7px;margin:7px 0}
 .detailAddress p{min-width:0;margin:0}
 .detailAddress button{flex:none;min-height:24px;padding:2px 7px;font-size:12px;white-space:nowrap}
@@ -142,7 +150,6 @@
       <svg x="822" y="70" width="330" height="77.44" viewBox="258 487 375 88"><use href="#brandInk"/></svg>
     </svg>
   </h1>
-  <span id="sync" role="status"></span>
   <div class="headerMenu">
     <button type="button" id="menuToggle" aria-label="메뉴" aria-controls="headerActions" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
@@ -158,13 +165,13 @@
     </div>
   </div>
 </header>
-<section id="workspace"><aside id="sidebar"><div class="sideTop"><div class="row"><h2>현장 찾기</h2><button type="button" id="reset">조건 초기화</button><button type="button" id="hideList">닫기</button></div><div class="scopeTabs" role="group" aria-label="현장 목록"><button id="activeTab" aria-pressed="true">표시 중인 현장</button><button id="hiddenTab" aria-pressed="false">숨긴 현장</button></div>
+<section id="workspace"><span id="sync" role="status"></span><aside id="sidebar"><div class="sideTop"><div class="row"><h2>현장 찾기</h2><button type="button" id="reset">조건 초기화</button><button type="button" id="hideList">닫기</button></div><div class="scopeTabs" role="group" aria-label="현장 목록"><button id="activeTab" aria-pressed="true">표시 중인 현장</button><button id="hiddenTab" aria-pressed="false">숨긴 현장</button></div>
 <div class="siteFilters">
   <label>통합 검색<input type="search" id="query" placeholder="공사명 · 주소 등" title="공사명, 주소, 시공사, 계약번호, 발주처, 감리단" autocomplete="off"></label>
   <label>핀 위치<select id="position"><option value="">전체 현장</option><option value="mapped">핀 있는 현장</option><option value="pending">위치 확인 필요</option></select></label>
   <label>지역<select id="region"><option value="">전체 지역</option></select></label>
   <label>방문 여부<select id="visitFilter"><option value="">전체</option><option value="yes">방문 완료</option><option value="no">미방문</option></select></label>
-  <label>발주처<select id="issuer"><option value="">전체 발주처</option></select></label>
+  <label>발주처<input type="search" id="issuer" placeholder="발주처 검색" autocomplete="off"></label>
   <label>감리단<input type="search" id="supervisor" list="supervisorNames" placeholder="감리단 검색" autocomplete="off"></label>
   <label>최소 금액 (억 원)<input id="minAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="최소"></label>
   <label>최대 금액 (억 원)<input id="maxAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="최대"></label>
@@ -1578,13 +1585,13 @@ window.SiteFields = (() => {
     }
     return dispose;
   }
-  function mount(host) {
-    const search = input(host,"도로명·지번 검색","addressQuery","도로명과 건물번호 또는 동과 지번");
+  function mount(host,{editing=false}={}) {
+    const search = input(host,editing?"현장 주소":"도로명·지번 검색","addressQuery","도로명과 건물번호 또는 동과 지번");
     search.maxLength=180;search.enterKeyHint="search";
     const toolbar=node("div");toolbar.className="actions";
     const searchBtn=makeButton("주소 검색",runSearch);
     const officialBtn=makeButton("카카오 주소찾기",runPostal);
-    const naverBtn=makeButton("네이버 지도에서 확인",()=>{
+    const naverBtn=makeButton(editing?"네이버 지도":"네이버 지도에서 확인",()=>{
       const q=text(search.value)||text(base.value);
       if(!q){status("네이버 지도에서 확인할 주소를 먼저 입력하세요.");search.focus();return;}
       window.open("https://map.naver.com/p/search/"+encodeURIComponent(q),"_blank","noopener,noreferrer");
@@ -1676,7 +1683,7 @@ window.SiteFields = (() => {
       detailBase=text(point.address);
       selected={address:text(point.address),district:text(point.district)||regionOf(point.address),lat:coordinate(point.lat),lon:coordinate(point.lon),
         source:text(point.source),precision:text(point.precision),method:text(point.method)||"주소 검색",label:text(point.label)};
-      chosen.hidden=false;selectedLabel.textContent=selected.address;
+      chosen.hidden=editing;selectedLabel.textContent=selected.address;
       selectedDistrict.textContent=[selected.method,selected.precision,selected.label].filter(Boolean).join(" · ");
       search.value=selected.address;results.replaceChildren();fallback.open=false;
     }
@@ -1778,7 +1785,7 @@ window.SiteFields = (() => {
           updateSelection({address:baseAddr,district:site.district,lat:site.lat,lon:site.lon,
             source:site.coordinateSource,method:site.addressMethod || "기존 위치",precision:site.addressPrecision || "",label:site.addressProvider || ""});
           detail.value=d;
-        }else{search.value=baseAddr;detail.value=d;detailBase=baseAddr;status("도로명을 검색하고 건물번호가 맞는 주소를 선택하세요.");}
+        }else{search.value=baseAddr;detail.value=d;detailBase=baseAddr;if(!editing)status("도로명을 검색하고 건물번호가 맞는 주소를 선택하세요.");}
       }
       fixed=false;
     }
@@ -1787,7 +1794,21 @@ window.SiteFields = (() => {
       const extra=text(detail.value);
       return {...selected,baseAddress:selected.address,addressDetail:extra,address:[selected.address,extra].filter(Boolean).join(" ")};
     }
-    return {reset,value,cancel,focus:()=>search.focus()};
+    function changes(site) {
+      const original=text(site.baseAddress||site.address),extra=text(detail.value);
+      // A site may have no confirmed coordinates, or several pins. Leave them
+      // intact when only the organizations or the address detail were edited.
+      const unchanged=selected
+        ? selected.address===original && selected.lat===coordinate(site.lat) && selected.lon===coordinate(site.lon)
+          && selected.district===(text(site.district)||regionOf(original))
+        : !(original && validPoint(site)) && text(search.value)===original &&
+          [base,region,lat,lon].every(input=>!text(input.value));
+      if(!unchanged)return {point:value()};
+      if(extra===text(site.addressDetail))return null;
+      if(!original)throw new Error("상세주소를 입력하려면 먼저 현장 주소를 선택하세요.");
+      return {detail:{baseAddress:original,addressDetail:extra,address:[original,extra].filter(Boolean).join(" ")}};
+    }
+    return {reset,value,changes,cancel,focus:()=>search.focus()};
   }
   window.FieldAddressPicker={mount};
 })();
@@ -2043,7 +2064,7 @@ window.SiteFields = (() => {
   }
 
   let api, installed=false;
-  let openAddressCorrection=null;
+  let openEditor=null;
   function applySelectedAddress(site,point) {
     delete site.mapAnchors;delete site.locationEvidenceSource;delete site.coverage;delete site.navigationAddress;delete site.pinName;
     const oldBase=site.baseAddress || site.address;
@@ -2063,39 +2084,6 @@ window.SiteFields = (() => {
     const supervisor=field(form,"감리단 (선택)","supervisor");
     supervisor.setAttribute("list","supervisorNames");
     return {issuer,supervisor};
-  }
-  function editOrganizations(site) {
-    const {dialog,close}=makeDialog("발주처·감리단 수정");
-    const form=node("form");
-    form.append(node("p",site.name));
-    const fields=organizationFields(form);
-    const before={issuer:SiteFields.issuer(site),supervisor:SiteFields.supervisor(site)};
-    for(const key of Object.keys(fields))fields[key].value=before[key];
-    const message=node("p"),save=node("button","저장");
-    const revision=api.getVersion(site.id);
-    message.setAttribute("role","status");
-    save.className="primary";save.type="submit";
-    form.append(message,save);dialog.append(form);
-    dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-    dialog.addEventListener("cancel",e=>{if(save.disabled)e.preventDefault();});
-    form.onsubmit=async e=>{
-      e.preventDefault();
-      if(save.disabled)return;
-      const current=api.getSites().find(s=>s.id===site.id);
-      if(!current||api.getVersion(site.id)!==revision){message.textContent="현장 정보가 변경됐어요. 다시 열어주세요.";return;}
-      const patch={};
-      for(const [key,input] of Object.entries(fields)){
-        if(input.value.trim()!==before[key])patch[key]=input.value.trim();
-      }
-      if(!Object.keys(patch).length){dialog.close();return;}
-      save.disabled=close.disabled=true;message.textContent="저장 중…";
-      try{
-        await api.save([{revision,payload:{...current,...patch}}]);
-        dialog.close();api.notify("발주처와 감리단을 저장했어요.");
-      }catch(error){message.textContent="저장하지 못했어요. "+error.message;}
-      finally{save.disabled=close.disabled=false;}
-    };
-    openDialog(dialog);fields.supervisor.focus();
   }
   function createUI() {
     const {dialog:manual,close:manualClose}=makeDialog("현장 추가");
@@ -2132,37 +2120,54 @@ window.SiteFields = (() => {
           status:"위치 확인 필요",representative:false,reason:"좌표 확인 필요",contracts:[]};
         mergePayload(site,row,true);applySelectedAddress(site,point);
         msg.textContent="저장 중…";
-        await api.save([{revision:0,payload:site}]);manual.close();api.notify("현장을 등록했어요.");api.onSelect(id,{reveal:true});
+        await api.save([{revision:0,payload:site}]);manual.close();api.onSelect(id,{reveal:true});
       } catch(error){msg.textContent="저장하지 못했어요. "+error.message;}
       finally {saving=false;submit.disabled=false;manualClose.disabled=false;}
     };
 
-    const {dialog:correction,close:correctionClose}=makeDialog("현장 주소 수정");
-    const correctionForm=node("form"),correctionTitle=node("p"),correctionMessage=node("p");
-    correctionMessage.setAttribute("role","status");correctionForm.append(correctionTitle);
-    const correctionPicker=window.FieldAddressPicker.mount(correctionForm);
-    const correctionSubmit=node("button","주소와 핀 저장");correctionSubmit.type="submit";correctionSubmit.className="primary";
-    correctionForm.append(correctionMessage,correctionSubmit);correction.append(correctionForm);
-    let correctionId=null,correctionRevision=0,correctionSaving=false;
-    openAddressCorrection=site=>{
+    const {dialog:editor,close:editorClose}=makeDialog("정보 수정");
+    editor.id="siteEditor";
+    const editForm=node("form"),siteTitle=node("p"),editMessage=node("p");
+    editMessage.setAttribute("role","status");
+    editForm.append(siteTitle);
+    const addressPicker=window.FieldAddressPicker.mount(editForm,{editing:true});
+    const orgFields=organizationFields(editForm);
+    const save=node("button","저장");save.type="submit";save.className="primary";
+    editForm.append(editMessage,save);editor.append(editForm);
+    let editId,editRevision;
+    openEditor=site=>{
       const current=api.getSites().find(s=>s.id===site?.id);
       if(!current){api.notify("수정할 현장을 불러오지 못했어요.");return;}
-      correctionId=current.id;correctionRevision=api.getVersion(current.id);correctionTitle.textContent=current.name;
-      correctionMessage.textContent="";correctionPicker.reset(current);openDialog(correction);correctionPicker.focus();
+      editId=current.id;editRevision=api.getVersion(editId);
+      siteTitle.textContent=current.name;
+      editMessage.textContent="";
+      addressPicker.reset(current);
+      for(const [key,input] of Object.entries(orgFields))input.value=SiteFields[key](current);
+      openDialog(editor);editor.scrollTop=0;
     };
-    correction.addEventListener("close",()=>correctionPicker.cancel());
-    correction.addEventListener("cancel",e=>{if(correctionSaving)e.preventDefault();});
-    correctionForm.onsubmit=async e=>{
-      e.preventDefault();if(correctionSaving)return;
-      correctionSaving=true;correctionClose.disabled=true;correctionSubmit.disabled=true;
+    editor.addEventListener("close",()=>addressPicker.cancel());
+    editor.addEventListener("cancel",e=>{if(save.disabled)e.preventDefault();});
+    editForm.onsubmit=async e=>{
+      e.preventDefault();if(save.disabled)return;
+      save.disabled=editorClose.disabled=true;
       try{
-        const point=correctionPicker.value(), current=api.getSites().find(s=>s.id===correctionId);
-        if(!current || api.getVersion(correctionId)!==correctionRevision)fail("현장 정보가 변경됐어요. 창을 닫고 최신 현장을 다시 열어주세요.");
-        const updated=structuredClone(current);applySelectedAddress(updated,point);correctionMessage.textContent="저장 중…";
-        if(!same(updated,current))await api.save([{revision:correctionRevision,payload:updated}]);
-        correction.close();api.notify("현장 주소와 핀 위치를 확인했어요.");api.onSelect(correctionId,{reveal:true});
-      }catch(error){correctionMessage.textContent="저장하지 못했어요. "+error.message;}
-      finally{correctionSaving=false;correctionClose.disabled=false;correctionSubmit.disabled=false;}
+        const current=api.getSites().find(s=>s.id===editId);
+        if(!current || api.getVersion(editId)!==editRevision)fail("현장 정보가 변경됐어요. 창을 닫고 최신 현장을 다시 열어주세요.");
+        const updated=structuredClone(current);
+        const addressChange=addressPicker.changes(current);
+        if(addressChange?.point)applySelectedAddress(updated,addressChange.point);
+        else if(addressChange?.detail)Object.assign(updated,addressChange.detail);
+        for(const [key,input] of Object.entries(orgFields)){
+          const next=input.value.trim();
+          if(next!==SiteFields[key](current))updated[key]=next;
+        }
+        if(same(updated,current)){editor.close();return;}
+        editMessage.textContent="저장 중…";
+        await api.save([{revision:editRevision,payload:updated}]);
+        editor.close();
+        if(addressChange?.point)api.onSelect(editId,{reveal:true});
+      }catch(error){editMessage.textContent="저장하지 못했어요. "+error.message;}
+      finally{save.disabled=editorClose.disabled=false;}
     };
     const instructions=node("p","공사명과 현장 주소가 있는 엑셀(.xlsx) 또는 UTF-8 CSV를 선택하세요. 기존 현장의 주소를 바꿀 때는 현장 ID나 계약 고유키를 포함해 주세요.");
     const csvNote=node("p","CSV의 위도와 경도가 모두 비어 있으면 주소로 핀 위치를 찾아요. 좌표를 찾지 못한 현장도 목록에 등록할 수 있어요.");
@@ -2217,16 +2222,16 @@ window.SiteFields = (() => {
       if(!current?.batch.length || !parsed || applying)return;
       applying=true;input.disabled=true;apply.disabled=true;uploadClose.disabled=true;
       try{
-        const count=current.batch.length;state.textContent="반영 중…";
-        await api.save(current.batch);upload.close();api.notify("현장 "+count+"곳을 반영했어요.");
+        state.textContent="반영 중…";
+        await api.save(current.batch);upload.close();
       }catch(error){
         const message=error.message;await inspectFile();state.textContent="반영하지 못했어요. "+message+" · 다시 확인한 목록에서 재시도하세요. "+state.textContent;
       }finally{applying=false;input.disabled=false;uploadClose.disabled=false;}
     };
     add.disabled=false;choose.disabled=false;
   }
-  window.FieldEdits={editOrganizations,start(options){api=options;if(!installed){createUI();installed=true;}},
-    editAddress(site){openAddressCorrection?.(site);}};
+  window.FieldEdits={start(options){api=options;if(!installed){createUI();installed=true;}},
+    editInfo(site){openEditor?.(site);}};
 })();
 
 ;
@@ -2372,7 +2377,7 @@ window.TeamControls = (() => {
       const id = target.id;
       try {
         await api.patchSite(id,revision,{archived:true});
-        del.close(); api.notify("현장을 숨겼어요. ‘숨긴 현장’에서 복원할 수 있어요.");
+        del.close();
       } catch (err) {
         feedback.textContent = api.errorMessage(err);
         if (/revision_conflict/.test(err.message)) api.loadData().catch(()=>{});
@@ -2453,7 +2458,12 @@ function errorMessage(e){
   if (/email not confirmed/i.test(e?.message||"")) return "받은 메일에서 계정 인증을 완료한 뒤 로그인해 주세요.";
   return e?.message || "연결을 확인하고 다시 시도해 주세요.";
 }
-function notify(text){ el("sync").textContent=text; }
+let noticeTimer;
+function notify(text){
+  clearTimeout(noticeTimer);
+  el("sync").textContent=text;
+  if(text)noticeTimer=setTimeout(()=>{el("sync").textContent="";},7500);
+}
 async function fetchRows(table,fields){
   const rows=[]; const size=200;
   for(let from=0;;from+=size){
@@ -2493,12 +2503,7 @@ function replaceData(siteRows,visitRows){
   el("region").replaceChildren(new Option("전체 지역",""));
   for(const district of [...new Set(sites.map(s=>s.district).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"))) el("region").add(new Option(district,district));
   el("region").value=prior;
-  const issuer=el("issuer"),previousIssuer=issuer.value;
   const choices=key=>[...new Set([...organizationsBySite.values()].flatMap(org=>org[key]))].sort((a,b)=>a.localeCompare(b,"ko"));
-  issuer.replaceChildren(new Option("전체 발주처",""));
-  for(const name of choices("issuers"))issuer.add(new Option(name,name));
-  issuer.value=previousIssuer;
-  if(issuer.selectedIndex<0)issuer.selectedIndex=0;
   el("supervisorNames").replaceChildren(...choices("supervisors").map(name=>new Option(name,name)));
   filterSites(false);
   if(selected){if(siteMap.has(selected)&&SiteScope.isHidden(siteMap.get(selected))===hiddenView)showDetail(selected,false);else hideDetail();}
@@ -2573,15 +2578,16 @@ function panel(open){el("sidebar").hidden=!open;el("showList").hidden=open;reque
 function filterSites(reset=true){
   const q=el("query").value.trim().toLocaleLowerCase(), d=el("region").value, v=el("visitFilter").value,p=el("position").value;
   const lo=el("minAmount").value,hi=el("maxAmount").value;
-  const issuer=el("issuer").value,supervisor=lookupName(el("supervisor").value);
+  const issuer=lookupName(el("issuer").value),supervisor=lookupName(el("supervisor").value),orgQuery=lookupName(q);
+  const matchesName=(names,term)=>names.some(name=>lookupName(name).includes(term));
   const min=lo===""?0:Number(lo)*1e8, max=hi===""?Infinity:Number(hi)*1e8;
   shown=sites.filter(s=>{
     if(SiteScope.isHidden(s)!==hiddenView)return false;
     const org=organizationsBySite.get(s.id);
-    if(d&&s.district!==d||issuer&&!org.issuers.includes(issuer))return false;
-    const matchesSupervisor=term=>org.supervisors.some(name=>lookupName(name).includes(term));
-    if(supervisor&&!matchesSupervisor(supervisor))return false;
-    if(q&&!searchText.get(s.id).includes(q)&&!matchesSupervisor(lookupName(q)))return false;
+    if(d&&s.district!==d)return false;
+    if(issuer&&!matchesName(org.issuers,issuer))return false;
+    if(supervisor&&!matchesName(org.supervisors,supervisor))return false;
+    if(q&&!searchText.get(s.id).includes(q)&&!matchesName(org.issuers,orgQuery)&&!matchesName(org.supervisors,orgQuery))return false;
     if(v&&byVisit.has(s.id)!==(v==="yes"))return false;
     if(p==="mapped"&&!hasPin(s)||p==="pending"&&hasPin(s))return false;
     return lo===""&&hi==="" || s.contracts.some(c=>Number.isFinite(c.amount)&&c.amount>=min&&c.amount<=max);
@@ -2681,27 +2687,26 @@ function showDetail(id,move=true,anchor=null){
   const verify=document.createElement("button");
   verify.textContent=site.managerVerified===true?"✓ 확인 완료":"담당자 확인";
   verify.id="detailVerify";verify.setAttribute("aria-pressed",String(site.managerVerified===true));
-  const change=async(control,patch,msg)=>{
+  const change=async(control,patch)=>{
     control.disabled=true;
-    try{await patchSite(id,version,patch);notify(msg);}
+    try{await patchSite(id,version,patch);notify("");}
     catch(err){notify(errorMessage(err));if(control.isConnected)showDetail(id,false);}
     finally{control.disabled=false;}
   };
-  verify.onclick=()=>change(verify,{managerVerified:site.managerVerified!==true},site.managerVerified?"담당자 확인을 해제했어요.":"담당자 확인을 기록했어요.");
+  verify.onclick=()=>change(verify,{managerVerified:site.managerVerified!==true});
   if(hidden){
     const restore=document.createElement("button");
     restore.id="detailVisibility";restore.className="restoreSite";restore.textContent="복원";
-    restore.onclick=()=>change(restore,{archived:false},"현장을 복원했어요.");
+    restore.onclick=()=>change(restore,{archived:false});
     close.before(restore);
   }else{
     const settings=document.createElement("details");settings.className="detailSettings";
     settings.innerHTML='<summary aria-label="현장 설정" title="현장 설정"><span aria-hidden="true">⚙︎</span></summary>'
-      +'<div class="detailSettingsActions"><button type="button">주소 수정</button><button type="button" id="editOrgs">발주처·감리단 수정</button><button type="button" class="dangerText">삭제</button></div>';
+      +'<div class="detailSettingsActions"><button type="button" id="editInfo">정보 수정</button><button type="button" class="dangerText">삭제</button></div>';
     const toggle=settings.querySelector("summary");
-    const [edit,orgEdit,remove]=settings.querySelectorAll("button");
+    const [edit,remove]=settings.querySelectorAll("button");
     const dismiss=()=>{settings.open=false;toggle.focus();};
-    edit.onclick=()=>{dismiss();window.FieldEdits.editAddress(site);};
-    orgEdit.onclick=()=>{dismiss();window.FieldEdits.editOrganizations(site);};
+    edit.onclick=()=>{dismiss();window.FieldEdits.editInfo(site);};
     remove.onclick=()=>{dismiss();window.TeamControls.confirmDelete(site);};
     settings.onfocusout=e=>{if(!settings.contains(e.relatedTarget))settings.open=false;};
     settings.onkeydown=e=>{if(e.key==="Escape"&&settings.open){e.stopPropagation();dismiss();}};
@@ -2710,7 +2715,7 @@ function showDetail(id,move=true,anchor=null){
   const sector=document.createElement("select");sector.id="detailSector";sector.setAttribute("aria-label","공사 구분");
   for(const [value,label] of Object.entries(SiteFields.labels))sector.add(new Option(label,value));
   sector.value=SiteFields.sector(site);sector.disabled=hidden;
-  sector.onchange=()=>change(sector,{procurementType:sector.value,category:sector.value==="unknown"?"기타":SiteFields.labels[sector.value]},"공사 구분을 저장했어요.");
+  sector.onchange=()=>change(sector,{procurementType:sector.value,category:sector.value==="unknown"?"기타":SiteFields.labels[sector.value]});
   content.querySelector(".tags").lastElementChild.replaceWith(sector);
   if(hidden){const reason=document.createElement("p");reason.textContent=site.archived===true?"팀에서 숨긴 현장이에요.":"건축·건립 본공사 대상에서 제외한 현장이에요.";content.querySelector("h2").after(reason);}
   content.hidden=false;el("detailClose").onclick=hideDetail;el("addVisit").onclick=()=>openVisit(site,visitAddress);
@@ -2799,7 +2804,6 @@ el("visitForm").onsubmit=async e=>{
       throw result.error;
     }
     if(draftVisit===draft){el("visitModal").close();draftVisit=null;}
-    notify("팀 방문 기록 저장됨");
     await loadData().catch(()=>{notify("방문 기록을 저장했어요. 목록을 다시 불러오는 중이에요.");queueRefresh();});
   }catch(err){if(draftVisit===draft)el("saveStatus").textContent=errorMessage(err);notify(errorMessage(err));}
   finally{el("saveVisit").disabled=false;}
@@ -2859,7 +2863,7 @@ function makeInlineVisit(row){
         cachedVisits.set(id,{...row,visit_date:day,details:{...details,...patch}});
       }
       const restoreFocus=form.contains(document.activeElement)||document.activeElement===document.body;
-      form.remove();repaintChanges();queueRefresh();notify("팀 방문 기록 저장됨");
+      form.remove();repaintChanges();queueRefresh();
       if(restoreFocus&&el("historyModal").open){
         Array.from(el("historyBody").children).find(card=>card.dataset.visitId===id)?.elements.namedItem("day").focus();
       }
@@ -2922,7 +2926,6 @@ confirmVisitDelete.onclick=async()=>{
     Array.from(el("historyBody").children).find(card=>card.dataset.visitId===row.id)?.remove();
     deleteVisitDialog.close();visitToDelete=null;repaintChanges();queueRefresh();
     el("historyModal").querySelector("[data-close]").focus();
-    notify("방문 기록을 삭제했어요.");
   }catch(error){
     const conflict=/revision_conflict/.test(error?.message||"");
     if(conflict)queueRefresh();
@@ -3284,7 +3287,7 @@ el("activeTab").onclick=()=>switchList(false);
 el("hiddenTab").onclick=()=>switchList(true);
 el("locateMe").onclick=async()=>{
   const button=el("locateMe");button.disabled=true;notify("휴대폰 위치를 확인하고 있어요…");
-  try{const result=await mapView.locate();notify(result.message);}
+  try{const result=await mapView.locate();notify(result.ok?"":result.message);}
   catch{notify("현재 위치를 확인하지 못했어요. 브라우저 위치 권한을 확인해 주세요.");}
   finally{button.disabled=false;}
 };
