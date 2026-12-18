@@ -880,6 +880,12 @@ window.SiteFields = (() => {
     let disposed = false;
     let frame = 0;
     let points = [];
+    let clusterLevel = -1, clusterCache = null;
+    const labelWidths = new Map();
+    document.fonts?.addEventListener?.('loadingdone', () => {
+      labelWidths.clear();
+      schedule();
+    }, listener);
     let marks = [];
     let labels = [];
     let hovered = null;
@@ -1061,8 +1067,11 @@ window.SiteFields = (() => {
     function fitFirst() {
       if (!needsFirstFit || !points.length || !host.clientWidth || !host.clientHeight) return;
       needsFirstFit=false;
-      const xs=points.map(p=>p.mx), ys=points.map(p=>p.my);
-      const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+      let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+      for(const {mx,my} of points){
+        left=Math.min(left,mx);right=Math.max(right,mx);
+        top=Math.min(top,my);bottom=Math.max(bottom,my);
+      }
       const width=Math.max(40,host.clientWidth-80), height=Math.max(40,host.clientHeight-110);
       const level=Math.log2(Math.min(width/Math.max(0.00001,right-left),height/Math.max(0.00001,bottom-top))/TILE);
       const c=lngLat((left+right)/2,(top+bottom)/2);
@@ -1074,6 +1083,47 @@ window.SiteFields = (() => {
     function schedule() {
       if (!disposed && !frame) frame=requestAnimationFrame(draw);
     }
+    // Keep only the active grid. Cluster membership is fixed during pans and
+    // within each integer zoom level. At 14+ only identical locations group.
+    function clustersForZoom(z) {
+      const level=Math.min(14,Math.floor(z));
+      if(clusterCache && clusterLevel===level)return clusterCache;
+      const grid=new Map(), scale=TILE*2**level;
+      for (const p of points) {
+        const key=level<14 ? Math.floor(p.mx*scale/46)+','+Math.floor(p.my*scale/46) : p.mx+','+p.my;
+        let m=grid.get(key);
+        if (!m) {m={points:[],mx:0,my:0,visited:0,revisits:0};grid.set(key,m);}
+        m.mx+=p.mx;m.my+=p.my;m.points.push(p);
+        if (p.visit) m.visited++;
+        if (p.visit?.revisit) m.revisits++;
+      }
+      const groups=Array.from(grid.values());
+      for(const m of groups){
+        const n=m.points.length;
+        [m.lon,m.lat]=lngLat(m.mx/n,m.my/n);
+        m.r=n===1 ? (m.points[0].verified?18:14) : n<10 ? 16 : n<50 ? 18 : 22;
+        m.color=m.revisits===n?COLORS.revisit:!m.visited?COLORS.open:m.visited===n?COLORS.visited:COLORS.mixed;
+        m.reaction=n===1?m.points[0].visit?.reaction:null;
+      }
+      clusterLevel=level;
+      clusterCache=groups;
+      return groups;
+    }
+    // Only discard whole clusters after grouping, including all points just
+    // beyond the edge. The original 35px projected test is still authoritative.
+    function drawBounds(w,h) {
+      if(!map){
+        const scale=TILE*2**plainZoom, dx=(w/2+37)/scale, dy=(h/2+37)/scale;
+        const [left,top]=lngLat(center[0]-dx,center[1]-dy);
+        const [right,bottom]=lngLat(center[0]+dx,center[1]+dy);
+        return {left,right,top,bottom};
+      }
+      if(!map.unproject || map.getBearing?.()!==0 || map.getPitch?.()!==0 ||
+         map.getTerrain?.() || (map.getProjection?.()?.type ?? 'mercator')!=='mercator')return null;
+      const nw=map.unproject([-37,-37]), se=map.unproject([w+37,h+37]);
+      if(!(nw?.lng<se?.lng && nw.lat>se.lat))return null;
+      return {left:nw.lng,right:se.lng,top:nw.lat,bottom:se.lat};
+    }
     function draw() {
       frame=0;
       if (disposed || !ctx) return;
@@ -1084,42 +1134,46 @@ window.SiteFields = (() => {
       const cw=baseCanvas?.width || Math.round(w*dpr),ch=baseCanvas?.height || Math.round(h*dpr);
       if (canvas.width!==cw || canvas.height!==ch) {canvas.width=cw;canvas.height=ch;}
       ctx.setTransform(cw/w,0,0,ch/h,0,0); ctx.clearRect(0,0,w,h);
-      const z=zoom(), grid=new Map();
-      // Anchor the grid to world pixels, so panning never reshuffles clusters.
-      const worldScale=TILE*2**Math.floor(z);
-      for (const p of points) {
-        const key=z<14 ? Math.floor(p.mx*worldScale/46)+','+Math.floor(p.my*worldScale/46) : p.mx+','+p.my;
-        let mark=grid.get(key);
-        if (!mark) {mark={points:[],mx:0,my:0,visited:0,revisits:0};grid.set(key,mark);}
-        mark.mx+=p.mx; mark.my+=p.my;mark.points.push(p);
-        if (p.visit) mark.visited++;
-        if (p.visit?.revisit) mark.revisits++;
-      }
+      const z=zoom(),groups=clustersForZoom(z);
+      const bounds=groups.length>16?drawBounds(w,h):null;
       marks=[];labels=[];
-      for (const m of grid.values()) {
-        const n=m.points.length;
-        [m.lon,m.lat]=lngLat(m.mx/n,m.my/n);
+      for (const m of groups) {
+        if(bounds && (m.lon<bounds.left || m.lon>bounds.right || m.lat<bounds.bottom || m.lat>bounds.top))continue;
         [m.x,m.y]=pixel(m.lon,m.lat);
         if (m.x < -35 || m.x > w+35 || m.y < -35 || m.y > h+35) continue;
-        m.r=n===1 ? (m.points[0].verified?18:14) : n<10 ? 16 : n<50 ? 18 : 22;
-        m.color=m.revisits===n?COLORS.revisit:!m.visited?COLORS.open:m.visited===n?COLORS.visited:COLORS.mixed;
-        m.reaction=n===1?m.points[0].visit?.reaction:null;
         marks.push(m);
       }
       if (z>=12) {
         ctx.font='600 12px "Malgun Gothic",system-ui,sans-serif';
         ctx.lineJoin='round';ctx.textAlign='center';ctx.textBaseline='top';
+        // Labels are 18px tall. Only adjacent rows can overlap.
+        const rows=new Map();
         for (const m of marks) {
-          const first=m.points[0].site;
-          if (m.points.length!==1 && !(first.pinName && m.points.every(p=>p.site.pinName===first.pinName))) continue;
-          const name=first.pinName||first.name;
-          // Keep the whole name on hover/click, and a short readable label on the map.
-          const chars=[...name];
-          const label=chars.length>23 ? chars.slice(0,22).join('')+'…' : name;
-          const tw=ctx.measureText(label).width, x=Math.max(tw/2+4,Math.min(w-tw/2-4,m.x));
+          if(m.label===undefined){
+            const first=m.points[0].site;
+            if(m.points.length!==1 && !(first.pinName && m.points.every(p=>p.site.pinName===first.pinName))){
+              m.label=null;
+            }else{
+              const name=first.pinName||first.name, chars=[...name];
+              m.label=chars.length>23 ? chars.slice(0,22).join('')+'…' : name;
+            }
+          }
+          if(m.label===null)continue;
+          const label=m.label;
+          let tw=labelWidths.get(label);
+          if(tw===undefined){tw=ctx.measureText(label).width;labelWidths.set(label,tw);}
+          const x=Math.max(tw/2+4,Math.min(w-tw/2-4,m.x));
           const labelTop=m.y+m.r+3;
           const b={left:x-tw/2-3,top:labelTop,right:x+tw/2+3,bottom:labelTop+18,m};
-          if (labels.some(a=>b.left<a.right&&b.right>a.left&&b.top<a.bottom&&b.bottom>a.top)) continue;
+          const row=Math.floor(labelTop/18);
+          let overlaps=false;
+          for(let k=row-1;k<=row+1&&!overlaps;k++){
+            const nearby=rows.get(k);
+            if(nearby)overlaps=nearby.some(a=>b.left<a.right&&b.right>a.left&&b.top<a.bottom&&b.bottom>a.top);
+          }
+          if(overlaps)continue;
+          if(!rows.has(row))rows.set(row,[]);
+          rows.get(row).push(b);
           labels.push(b);
           ctx.lineWidth=4;ctx.strokeStyle='rgba(255,255,255,.96)';ctx.strokeText(label,x,b.top);
           ctx.fillStyle='#000000';ctx.fillText(label,x,b.top);
@@ -1215,7 +1269,8 @@ window.SiteFields = (() => {
       const loading='배경지도 불러오는 중';
       function checkBase() {
         baseTimer=0;
-        if (disposed) return;
+        // moveend will check the final view without querying features mid-drag.
+        if (disposed || (!offline && map.isMoving())) return;
         let visible=false;
         try {
           if(window.FieldBasemap)visible=window.FieldBasemap.hasGround(map);
@@ -1281,6 +1336,8 @@ window.SiteFields = (() => {
     return {
       update(sites,visitStates) {
         if(disposed)return;
+        clusterCache=null;
+        labelWidths.clear();
         points=sites.flatMap(site=>{
           const glyph=symbol(site),verified=site.managerVerified===true,visit=visitStates.get(site.id);
           return locations(site).map(loc=>{
@@ -2483,7 +2540,6 @@ const splitView = matchMedia("(min-width:512px) and (max-width:960px) and (max-a
 const PAGE = 35;
 const filterIds = ["query","position","region","visitFilter","issuer","supervisor","minAmount","maxAmount"];
 const lookupName=value=>String(value??"").normalize("NFKC").toLocaleLowerCase().replace(/\s+/g,"");
-let organizationsBySite=new Map();
 const selectableReactions = ["❤️","👍","✅","🤔","👎"];
 const reactions = new Map([
   ["❤️","하트"],["👍","좋아요"],["✅","확인"],["😄","기뻐요"],["😮","놀랐어요"],["😢","슬퍼요"],
@@ -2491,7 +2547,7 @@ const reactions = new Map([
   ["👀","관심 있어요"],["😊","친절해요"],["😅","난감해요"],["😠","불만이에요"],["👎","부정적이에요"],["🙏","감사해요"],
   ["👌","괜찮아요"],["👏","박수"],["🙌","환영해요"],["💪","응원해요"],["💛","노란 하트"],["💔","실망했어요"]
 ]);
-let sites=[], visits=[], shown=[], revisions=new Map(), siteMap=new Map(), byVisit=new Map(), searchText=new Map();
+let sites=[], visits=[], shown=[], revisions=new Map(), siteMap=new Map(), byVisit=new Map();
 let visitStates=new Map(), pendingOnly=false;
 let page=0, selected=null, mapView=null, currentUser=null, channel=null, connected=false;
 let hiddenView=false;
@@ -2540,18 +2596,50 @@ function notify(text){
   if(text)noticeTimer=setTimeout(()=>{el("sync").textContent="";},7500);
 }
 async function fetchRows(table,fields){
-  const rows=[]; const size=200;
-  for(let from=0;;from+=size){
-    const {data,error}=await db.from(table).select(fields).order("id").range(from,from+size-1);
-    if(error) throw error;
+  const rows=[],size=900;
+  for(;;){
+    // The server can return fewer rows than requested even before the last page.
+    const from=rows.length;
+    const {data,count,error}=await db.from(table).select(fields,{count:"exact"}).order("id").range(from,from+size-1);
+    if(error)throw error;
+    if(!data.length)return rows;
     rows.push(...data);
-    if(data.length<size) return rows;
+    if(Number.isSafeInteger(count)&&rows.length>=count)return rows;
   }
 }
-function replaceData(siteRows,visitRows){
+const compareKorean=new Intl.Collator("ko").compare;
+// Site edits replace their payload. Reuse unchanged records without holding on to removed ones.
+const siteIndex=new WeakMap();
+function indexSite(s){
+  if(siteIndex.has(s))return;
+  const org=SiteFields.organizations(s);
+  const values=[s.name,s.address,...(s.mapAnchors||[]).map(a=>a.address),s.district,s.category,
+    ...s.contracts.flatMap(c=>[c.name,c.number]),...org.contractors,...org.issuers,...org.supervisors];
+  siteIndex.set(s,{org,hidden:SiteScope.isHidden(s),text:values.join(" ").toLocaleLowerCase()});
+}
+function updateOptions(id,names,first){
+  const list=el(id),offset=first?1:0;
+  if(list.options.length===names.length+offset&&names.every((name,i)=>list.options[i+offset].value===name))return;
+  const prior=list.value;
+  const options=names.map(name=>new Option(name,name));
+  if(first)options.unshift(new Option(first,""));
+  list.replaceChildren(...options);
+  if(first)list.value=prior;
+}
+function buildSiteIndex(siteRows){
   revisions=new Map(siteRows.map(r=>[r.id,r.revision]));
-  sites=siteRows.map(r=>r.payload).sort((a,b)=>Number(hasPin(b))-Number(hasPin(a))||a.name.localeCompare(b.name,"ko"));
+  sites=siteRows.map(r=>r.payload).sort((a,b)=>Number(hasPin(b))-Number(hasPin(a))||compareKorean(a.name,b.name));
   siteMap=new Map(sites.map(s=>[s.id,s]));
+  const districts=new Set(),supervisors=new Set();
+  for(const site of sites){
+    indexSite(site);
+    if(site.district)districts.add(site.district);
+    for(const name of siteIndex.get(site).org.supervisors)supervisors.add(name);
+  }
+  updateOptions("region",[...districts].sort(compareKorean),"전체 지역");
+  updateOptions("supervisorNames",[...supervisors].sort(compareKorean));
+}
+function buildVisitIndex(visitRows){
   visits=visitRows.map(r=>({...r.details,id:r.id,siteId:r.site_id,date:r.visit_date,createdAt:Date.parse(r.created_at)||0})).sort((a,b)=>
     String(b.date||"").localeCompare(String(a.date||""))||
     b.createdAt-a.createdAt||String(b.id).localeCompare(String(a.id)));
@@ -2567,22 +2655,34 @@ function replaceData(siteRows,visitRows){
     const state=visitStates.get(v.siteId);
     if(!state.reaction&&reactions.has(v.reaction))state.reaction=v.reaction;
   }
-  organizationsBySite=new Map(sites.map(s=>[s.id,SiteFields.organizations(s)]));
-  searchText=new Map(sites.map(s=>{
-    const org=organizationsBySite.get(s.id);
-    const values=[s.name,s.address,...(s.mapAnchors||[]).map(a=>a.address),s.district,s.category,
-      ...s.contracts.flatMap(c=>[c.name,c.number]),...org.contractors,...org.issuers,...org.supervisors];
-    return [s.id,values.join(" ").toLocaleLowerCase()];
-  }));
-  const prior=el("region").value;
-  el("region").replaceChildren(new Option("전체 지역",""));
-  for(const district of [...new Set(sites.map(s=>s.district).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"))) el("region").add(new Option(district,district));
-  el("region").value=prior;
-  const choices=key=>[...new Set([...organizationsBySite.values()].flatMap(org=>org[key]))].sort((a,b)=>a.localeCompare(b,"ko"));
-  el("supervisorNames").replaceChildren(...choices("supervisors").map(name=>new Option(name,name)));
+}
+function replaceData(siteRows,visitRows){
+  // null keeps the current index. An empty array clears it.
+  if(siteRows)buildSiteIndex(siteRows);
+  if(visitRows)buildVisitIndex(visitRows);
+  if(!mapView&&el("app").hidden)return; // restoreView renders the initial filters once.
   filterSites(false);
-  if(selected){if(siteMap.has(selected)&&SiteScope.isHidden(siteMap.get(selected))===hiddenView)showDetail(selected,false);else hideDetail();}
+  if(selected){if(siteIndex.get(siteMap.get(selected))?.hidden===hiddenView)showDetail(selected,false);else hideDetail();}
   if(el("historyModal").open) renderHistory();
+}
+let renderedGeneration=-1;
+function reconcileRows(rows,previous){
+  const next=new Map();
+  const priorOrder=previous.keys();
+  let changed=rows.length!==previous.size;
+  for(const row of rows){
+    // Preserve the server's tie order for sites with identical names.
+    if(!changed&&priorOrder.next().value!==row.id)changed=true;
+    const prior=previous.get(row.id);
+    // Visits have no revision. A site can also be replaced at the same revision.
+    if(prior&&prior.revision===row.revision&&JSON.stringify(prior)===JSON.stringify(row)){
+      next.set(row.id,prior);
+    }else{
+      changed=true;
+      next.set(row.id,row);
+    }
+  }
+  return changed?next:previous;
 }
 function loadData(){
   const generation=authGeneration;
@@ -2600,22 +2700,32 @@ function loadData(){
       const [ss,vv]=await Promise.all([fetchRows("fs_sites","id,payload,revision"),fetchRows("fs_visits","id,site_id,visit_date,created_at,details")]);
       if(generation!==authGeneration)return;
       if(before!==changeSerial)continue;
-      cachedSites=new Map(ss.map(r=>[r.id,r]));cachedVisits=new Map(vv.map(r=>[r.id,r]));
-      repaintChanges();
+      const nextSites=reconcileRows(ss,cachedSites),nextVisits=reconcileRows(vv,cachedVisits);
+      const sitesChanged=nextSites!==cachedSites,visitsChanged=nextVisits!==cachedVisits;
+      cachedSites=nextSites;cachedVisits=nextVisits;
+      repaintChanges({sitesChanged,visitsChanged});
       return;
     }while(generation===authGeneration);
   }
   loadQueue=loadQueue.catch(()=>{}).then(refresh);
   return loadQueue;
 }
-function repaintChanges(){
+function repaintChanges({sitesChanged=false,visitsChanged=false}={}){
   clearTimeout(bufferTimer);
   for(const [id,row] of updatedSites){
-    if((cachedSites.get(id)?.revision||0)<=row.revision)cachedSites.set(id,row);
+    if((cachedSites.get(id)?.revision||0)<=row.revision){
+      cachedSites.set(id,row);
+      sitesChanged=true;
+    }
   }
+  if(updatedVisits.size)visitsChanged=true;
   for(const [id,row] of updatedVisits)cachedVisits.set(id,row);
   updatedSites.clear();updatedVisits.clear();
-  replaceData([...cachedSites.values()],[...cachedVisits.values()]);
+  if(renderedGeneration!==authGeneration)sitesChanged=visitsChanged=true;
+  if(!sitesChanged&&!visitsChanged)return;
+  renderedGeneration=-1;
+  replaceData(sitesChanged?[...cachedSites.values()]:null,visitsChanged?[...cachedVisits.values()]:null);
+  renderedGeneration=authGeneration;
 }
 function receiveChange(event){
   changeSerial++;
@@ -2625,12 +2735,13 @@ function receiveChange(event){
       const isSite=event.table==="fs_sites";
       (isSite?updatedSites:updatedVisits).delete(event.old.id);
       (isSite?cachedSites:cachedVisits).delete(event.old.id);
-      repaintChanges();
+      repaintChanges({sitesChanged:isSite,visitsChanged:!isSite});
     }
     queueRefresh();return;
   }
   if(!row?.id||event.table==="fs_sites"&&!row.payload||event.table==="fs_visits"&&!row.details){queueRefresh();return;}
   const buffer=event.table==="fs_sites"?updatedSites:updatedVisits;
+  if(buffer===updatedSites&&buffer.get(row.id)?.revision>row.revision)return;
   buffer.set(row.id,row);
   clearTimeout(bufferTimer);bufferTimer=setTimeout(repaintChanges,120);
 }
@@ -2660,19 +2771,27 @@ function updateSplitView(){
 }
 splitView.addEventListener("change",updateSplitView);
 updateSplitView();
+const searchableOrganizationNames=new WeakMap();
+function matchesName(names,term){
+  let normalized=searchableOrganizationNames.get(names);
+  if(!normalized){
+    normalized=names.map(lookupName);
+    searchableOrganizationNames.set(names,normalized);
+  }
+  return normalized.some(name=>name.includes(term));
+}
 function filterSites(reset=true){
   const q=el("query").value.trim().toLocaleLowerCase(), d=el("region").value, v=el("visitFilter").value,p=el("position").value;
   const lo=el("minAmount").value,hi=el("maxAmount").value;
   const issuer=lookupName(el("issuer").value),supervisor=lookupName(el("supervisor").value),orgQuery=lookupName(q);
-  const matchesName=(names,term)=>names.some(name=>lookupName(name).includes(term));
   const min=lo===""?0:Number(lo)*1e8, max=hi===""?Infinity:Number(hi)*1e8;
   shown=sites.filter(s=>{
-    if(SiteScope.isHidden(s)!==hiddenView)return false;
-    const org=organizationsBySite.get(s.id);
+    const {hidden,org,text}=siteIndex.get(s);
+    if(hidden!==hiddenView)return false;
     if(d&&s.district!==d)return false;
     if(issuer&&!matchesName(org.issuers,issuer))return false;
     if(supervisor&&!matchesName(org.supervisors,supervisor))return false;
-    if(q&&!searchText.get(s.id).includes(q)&&!matchesName(org.issuers,orgQuery)&&!matchesName(org.supervisors,orgQuery)&&!matchesName(org.contractors,orgQuery))return false;
+    if(q&&!text.includes(q)&&!matchesName(org.issuers,orgQuery)&&!matchesName(org.supervisors,orgQuery)&&!matchesName(org.contractors,orgQuery))return false;
     if(v&&byVisit.has(s.id)!==(v==="yes"))return false;
     if(p==="mapped"&&!hasPin(s)||p==="pending"&&hasPin(s))return false;
     return lo===""&&hi==="" || s.contracts.some(c=>Number.isFinite(c.amount)&&c.amount>=min&&c.amount<=max);
@@ -2739,7 +2858,7 @@ async function copyDetailAddress(address,button,status){
 }
 function showDetail(id,move=true,anchor=null){
   const site=siteMap.get(id); if(!site)return;
-  const hidden=SiteScope.isHidden(site), version=revisions.get(id);
+  const {hidden,org}=siteIndex.get(site), version=revisions.get(id);
   if(hidden!==hiddenView)return;
   if(move&&filterTimer){clearTimeout(filterTimer);filterTimer=0;filterSites(false);}
   const anchors=Array.isArray(site.mapAnchors)?window.FieldMap.locations(site):[];
@@ -2750,7 +2869,7 @@ function showDetail(id,move=true,anchor=null){
   selected=id;
   const history=byVisit.get(id)||[];
   const content=el("detail");
-  const {issuers,supervisors,contractors}=organizationsBySite.get(id);
+  const {issuers,supervisors,contractors}=org;
   const orgInfo=[contractors.length?"시공사 "+contractors.join(", "):"",issuers.length?"발주처 "+issuers.join(", "):"",supervisors.length?"감리단 "+supervisors.join(", "):""].filter(Boolean);
   const visitCount=history.length
     ?'<button type="button" id="detailVisitCount" class="tag statusVisit detailVisitCount" aria-haspopup="dialog" aria-controls="historyModal">방문 '+history.length+'회 <span aria-hidden="true">›</span></button>'
@@ -2949,7 +3068,7 @@ function makeInlineVisit(row){
         cachedVisits.set(id,{...row,visit_date:day,details:{...details,...patch}});
       }
       const restoreFocus=form.contains(document.activeElement)||document.activeElement===document.body;
-      form.remove();repaintChanges();queueRefresh();
+      form.remove();repaintChanges({visitsChanged:true});queueRefresh();
       if(restoreFocus&&el("historyModal").open){
         Array.from(el("historyBody").children).find(card=>card.dataset.visitId===id)?.elements.namedItem("day").focus();
       }
@@ -3010,7 +3129,7 @@ confirmVisitDelete.onclick=async()=>{
     changeSerial++;
     updatedVisits.delete(row.id);cachedVisits.delete(row.id);
     Array.from(el("historyBody").children).find(card=>card.dataset.visitId===row.id)?.remove();
-    deleteVisitDialog.close();visitToDelete=null;repaintChanges();queueRefresh();
+    deleteVisitDialog.close();visitToDelete=null;repaintChanges({visitsChanged:true});queueRefresh();
     el("historyModal").querySelector("[data-close]").focus();
   }catch(error){
     const conflict=/revision_conflict/.test(error?.message||"");
@@ -3091,7 +3210,7 @@ function restoreView(view){
 }
 function selectSaved(id,options){
   if(!siteMap.has(id))return;
-  const newView=SiteScope.isHidden(siteMap.get(id));
+  const newView=siteIndex.get(siteMap.get(id)).hidden;
   if(newView!==hiddenView){hiddenView=newView;filterSites();}
   if(options?.reveal&&!shown.some(s=>s.id===id)){
     for(const fid of filterIds)el(fid).value="";
@@ -3105,9 +3224,10 @@ async function patchSite(id,expected,patch){
   const payload={...site,...patch};
   const {error}=await db.rpc("fs_apply_sites",{batch:[{payload,revision:expected}]});
   if(error){queueRefresh();throw error;}
+  changeSerial++;
   const current=cachedSites.get(id);
   if(current&&current.revision===expected)cachedSites.set(id,{...current,payload,revision:expected+1});
-  repaintChanges();queueRefresh();
+  repaintChanges({sitesChanged:true});queueRefresh();
 }
 function installActions(){
   if(editInstalled)return;
@@ -3163,7 +3283,7 @@ async function start(user,force=false){
     window.TeamControls.showSetup(Boolean(!approvalInstalled && FIELD_CONFIG.setupOwner && user.email?.toLowerCase()===FIELD_CONFIG.setupOwner));
     const view=readView();
     const url=new URL(location.href),issuer=url.searchParams.get("issuer");
-    if(issuer&&sites.some(s=>organizationsBySite.get(s.id).issuers.includes(issuer))){
+    if(issuer&&sites.some(s=>siteIndex.get(s).org.issuers.includes(issuer))){
       Object.assign(view,{filters:{issuer},page:0,scroll:0,selected:null,viewport:null});
       url.searchParams.delete("issuer");history.replaceState(null,"",url);
     }
