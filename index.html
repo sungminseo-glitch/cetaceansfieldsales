@@ -157,7 +157,11 @@
  .revisitTag{background:#fff2c8;color:#604400}
  #historyControls .row{justify-content:flex-start;gap:8px;flex-wrap:wrap}
  #historyPending[aria-pressed="true"]{background:#e8e8e8;border-color:var(--ink)}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="./visit-plans.css?v=1">
+<script src="./visit-areas.js?v=1"></script>
+<script src="./visit-plans.js?v=1"></script>
+</head><body>
 <section id="gate"><div class="loginBox"><div class="brand">CETACEANS</div>
 <h1 id="gateTitle">현장 영업 지도</h1><p id="gateMessage" role="status">저장된 로그인을 확인하고 있어요…</p>
 <div id="auth" hidden>
@@ -214,8 +218,33 @@
 </div>
 <datalist id="supervisorNames"></datalist>
 </div><div id="results"></div><div class="sideFoot"><div class="row"><button id="prev" aria-label="이전 목록">이전</button><span id="pageNum"></span><button id="next" aria-label="다음 목록">다음</button></div><button id="exportFiltered">검색 결과 엑셀 다운로드</button></div></aside>
- <section id="mapPane"><div id="map"></div><div id="mapTools"><button id="showList">현장 목록 · 검색</button><button id="fullMap" type="button">전체 지도</button></div><button id="locateMe" type="button" title="내 위치로 이동" aria-label="내 위치로 이동"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg></button><div id="legend"><span class="legendKey"><span class="dot no"></span>미방문</span> <span class="legendKey"><span class="dot yes"></span>방문 완료</span> <span class="legendKey"><span class="dot revisit"></span>재방문 필요</span> <span class="legendKey"><span class="dot mixed"></span>혼합 묶음</span></div><div id="mapStatus" role="status"></div></section><section id="detail" hidden aria-label="현장 정보"></section></section></main>
- <dialog id="visitModal" aria-labelledby="visitTitle"><form id="visitForm">
+ <section id="mapPane"><div id="map"></div><div id="mapTools"><button id="showList">현장 목록 · 검색</button><div id="planSwitch"><button id="fullMap" type="button">전체 지도</button>
+    <button id="planToggle" type="button" aria-pressed="false" aria-controls="planBar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>방문예정 현장</button></div>
+  </div>
+  <section id="planBar" aria-label="방문 일정" hidden>
+    <div id="planView">
+      <select id="planDates" aria-label="방문 일정 보기"></select><button id="planCount" hidden>목록</button>
+      <button id="planEditDay" hidden>일정 수정</button><button id="planNew" class="planPrimary">방문예정 현장 지정</button>
+    </div>
+    <div id="planEdit" hidden>
+      <strong id="planDayText" aria-live="polite"></strong><button id="planReview">선택 목록 · 공정</button>
+      <button id="planCancel">취소</button><button id="planFinish" class="planPrimary">완료</button>
+    </div>
+    <p id="planNote"></p>
+  </section><button id="locateMe" type="button" title="내 위치로 이동" aria-label="내 위치로 이동"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg></button><div id="legend"><span class="legendKey"><span class="dot no"></span>미방문</span> <span class="legendKey"><span class="dot yes"></span>방문 완료</span> <span class="legendKey"><span class="dot revisit"></span>재방문 필요</span> <span class="legendKey"><span class="dot mixed"></span>혼합 묶음</span></div><div id="mapStatus" role="status"></div></section><section id="detail" hidden aria-label="현장 정보"></section></section></main>
+ <dialog id="planDateDialog" aria-labelledby="planDateTitle">
+  <form id="planDateForm">
+    <h2 id="planDateTitle">방문일 선택</h2>
+    <p>팀과 공유할 날짜를 고른 다음 지도에서 현장을 선택하세요. 기존 일정이 있는 날짜는 이어서 수정할 수 있어요.</p>
+    <label>방문 예정일<input type="date" id="planDate" required></label>
+    <div class="row"><button type="button" data-close="planDateDialog">취소</button><button type="submit" class="primary">완료</button></div>
+  </form>
+</dialog>
+<dialog id="planListDialog" aria-labelledby="planListTitle">
+  <div class="row"><h2 id="planListTitle">방문 예정 현장</h2><button type="button" data-close="planListDialog">닫기</button></div>
+  <p id="planListHint"></p><div id="planList"></div>
+</dialog>
+<dialog id="visitModal" aria-labelledby="visitTitle"><form id="visitForm">
    <div class="row"><h2 id="visitTitle">방문 기록</h2><button type="button" data-close="visitModal">닫기</button></div>
    <p id="visitSite"></p>
    <div class="visitDateRow">
@@ -887,6 +916,8 @@ window.SiteFields = (() => {
     let disposed = false;
     let frame = 0;
     let points = [];
+    const areas = window.VisitAreas?.create();
+    let plan = null;
     const coordinates=new WeakMap(),clusterCache=new Map();
     const binsPerWorld=8192, bins=new Map();
     const pinImages=new Map();
@@ -1075,6 +1106,22 @@ window.SiteFields = (() => {
       const left=Math.max(0,box.left-area.left),top=Math.max(0,box.top-area.top);
       return left*area.height>top*area.width?[(left-area.width)/2,0]:[0,(top-area.height)/2];
     }
+    function fitPlan(rows) {
+      const mappedRows = rows.filter(r=>r.loc);
+      if (!mappedRows.length || disposed) return;
+      map?.resize();
+      const margin = document.getElementById('planBar').offsetHeight;
+      const w = Math.max(40,host.clientWidth-116), h = Math.max(40,host.clientHeight-238-margin);
+      let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+      for(const {loc} of mappedRows){
+        const [x,y]=mercator(loc.lon,loc.lat);
+        left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+      }
+      const level=Math.log2(Math.min(w/Math.max(.000001,right-left),h/Math.max(.000001,bottom-top))/TILE);
+      needsFirstFit=false;
+      savedBeforeLocate=null;
+      fly(...lngLat((left+right)/2,(top+bottom)/2),Math.max(cameraLimits.minZoom,Math.min(16,level)),[0,(80-margin)/2]);
+    }
     function fitFirst() {
       if (!needsFirstFit || !points.length || !host.clientWidth || !host.clientHeight) return;
       needsFirstFit=false;
@@ -1131,9 +1178,10 @@ window.SiteFields = (() => {
         // At level 13 the 46px grid has fewer than 131072 rows. At 14+ group
         // identical coordinates only, including different latitudes at the same longitude.
         let key=level<14 ? Math.floor(p.mx*scale/46)*131072+Math.floor(p.my*scale/46) : p.mx;
+        if(p.planned) key='plan:'+key;
         let m=grid.get(key);
         if(level===14&&m&&m.points[0].my!==p.my){
-          key=p.mx+','+p.my;
+          key=(p.planned?'plan:':'')+p.mx+','+p.my;
           m=grid.get(key);
         }
         if (!m) {m={points:[],mx:0,my:0,visited:0,revisits:0};grid.set(key,m);}
@@ -1209,12 +1257,17 @@ window.SiteFields = (() => {
         if (m.x < -35 || m.x > w+35 || m.y < -35 || m.y > h+35) continue;
         marks.push(m);
       }
+      if (plan) {
+        areas.draw(ctx,pixel,w,h,plan.editing);
+        marks.sort((a,b)=>Number(a.points[0].planned)-Number(b.points[0].planned));
+      }
       if (z>=12) {
         ctx.font='600 12px "Malgun Gothic",system-ui,sans-serif';
         ctx.lineJoin='round';ctx.textAlign='center';ctx.textBaseline='top';
         // Labels are 18px tall. Only adjacent rows can overlap.
         const rows=new Map();
         for (const m of marks) {
+          if(plan && !plan.editing && !m.points[0].planned) continue;
           if(m.label===undefined){
             const first=m.points[0].site;
             if(m.points.length!==1 && !(first.pinName && m.points.every(p=>p.site.pinName===first.pinName))){
@@ -1257,11 +1310,16 @@ window.SiteFields = (() => {
       }
       for (const m of marks) {
         const first=m.points[0],single=m.points.length===1;
-        if(m.revisits>0&&m.revisits<m.points.length){
+        if(plan && !plan.editing && !first.planned)ctx.globalAlpha=.32;
+        if(first.planned){
+          ctx.beginPath();ctx.arc(m.x,m.y,m.r+3,0,Math.PI*2);
+          ctx.strokeStyle='#6529cf';ctx.lineWidth=4;ctx.stroke();
+        } else if(m.revisits>0&&m.revisits<m.points.length){
           ctx.beginPath();ctx.arc(m.x,m.y,m.r+2,0,Math.PI*2);
           ctx.strokeStyle=COLORS.revisit;ctx.lineWidth=3;ctx.stroke();
         }
         paintPin(m,single?first.glyph:String(m.points.length),single&&first.verified);
+        ctx.globalAlpha=1;
       }
       if(devicePixel){
         // A ring keeps the centre of a coincident work-site pin readable and tappable.
@@ -1271,7 +1329,7 @@ window.SiteFields = (() => {
         ctx.strokeStyle='#186ada';ctx.lineWidth=3;
         if(nearSite)ctx.stroke();else {ctx.fillStyle='#186ada';ctx.fill();}
       }
-      for(const m of marks) if(m.reaction)drawReaction(ctx,m);
+      for(const m of marks) if(m.reaction&&(!plan||plan.editing||m.points[0].planned))drawReaction(ctx,m);
     }
     function hit(x,y) {
       let best=null,dist=Infinity;
@@ -1295,8 +1353,15 @@ window.SiteFields = (() => {
     }
     function hover(x,y) {
       const m=hit(x,y);
-      const target=map?map.getCanvas():pane;target.style.cursor=m?'pointer':'';
+      const group=plan && areas.hit(x,y);
+      const target=map?map.getCanvas():pane;target.style.cursor=m||group?'pointer':'';
       if (!matchMedia('(hover:hover)').matches || !popup.hidden && popup.dataset.choice==='true') return;
+      if(group && (!plan.editing||m?.points[0].planned)){
+        if(hovered===group)return;
+        hovered=group;popup.dataset.choice='false';popup.style.pointerEvents='none';
+        VisitPlans.describe(group,popup);
+        positionPopup({x,y});return;
+      }
       if (!m || m.points.length!==1) {if(hovered)hidePopup();return;}
       const {site:s,anchor}=m.points[0];
       const targetKey=s.id+'|'+(anchor?.address||'');
@@ -1307,7 +1372,18 @@ window.SiteFields = (() => {
       positionPopup(m);
     }
     function click(x,y) {
-      const m=hit(x,y);hidePopup();
+      let m=hit(x,y);hidePopup();
+      // Keep every site at a shared address selectable after the first one is highlighted.
+      if(plan?.editing && m){
+        const same=marks.filter(other=>other.mx===m.mx && other.my===m.my);
+        if(same.length>1)m={...m,points:same.flatMap(other=>other.points)};
+      }
+      const group=plan && !plan.editing && areas.hit(x,y);
+      if(group && (!m || !matchMedia('(hover:hover)').matches || m.points.length>1)){
+        popup.dataset.choice='true';popup.style.pointerEvents='auto';
+        VisitPlans.describe(group,popup,r=>{hidePopup();onSelect(r.site.id,true,r.loc);});
+        positionPopup({x,y});return;
+      }
       if (!m) return;
       if (m.points.length===1) {onSelect(m.points[0].site.id,true,m.points[0].anchor);return;}
       const samePoint=m.points.every(p=>p.mx===m.points[0].mx&&p.my===m.points[0].my);
@@ -1320,7 +1396,8 @@ window.SiteFields = (() => {
         const button=document.createElement('button');
         const sector=p.glyph==='관'?'관급':p.glyph==='민'?'민간':'구분 미확인';
         const visit=p.visit?.revisit?'재방문 필요':p.visit?'방문':'미방문';
-        button.textContent=p.site.name+(p.anchor?' · '+p.anchor.label:'')+' · '+sector+' · '+visit+
+        const prefix=plan?.editing?(p.planned?'✓ 선택 해제 · ':'+ 선택 · '):'';
+        button.textContent=prefix+p.site.name+(p.anchor?.label?' · '+p.anchor.label:'')+' · '+sector+' · '+visit+
           (p.visit?.reaction?' · '+p.visit.reaction:'')+(p.verified?' · 담당자 확인 완료':'');
         button.style.cssText='display:block;text-align:left;width:100%;margin:3px 0';
         button.onclick=()=>{hidePopup();onSelect(p.site.id,true,p.anchor);};popup.append(button);
@@ -1402,8 +1479,10 @@ window.SiteFields = (() => {
     const observer=new ResizeObserver(resize);observer.observe(host);
     resumePermittedGps();
     return {
-      update(sites,visitStates) {
+      update(sites,visitStates,viewPlan=null) {
         if(disposed)return;
+        plan=areas?viewPlan:null;
+        if(plan)areas.set(plan.rows);
         let geometryChanged=false,styleChanged=false;
         const next=[];
         for(const site of sites){
@@ -1421,6 +1500,9 @@ window.SiteFields = (() => {
             if(points[next.length]!==p)geometryChanged=true;
             if(Boolean(p.visit)!==Boolean(visit)||p.visit?.revisit!==visit?.revisit||
                 p.visit?.reaction!==visit?.reaction)styleChanged=true;
+            const planned=!!plan?.includes(site,p.anchor||site);
+            if(p.planned!==planned)styleChanged=true;
+            p.planned=planned;
             p.visit=visit;
             next.push(p);
           }
@@ -1430,6 +1512,7 @@ window.SiteFields = (() => {
         if(geometryChanged||styleChanged)clusterCache.clear();
         hidePopup();fitFirst();schedule();
       },
+      fitPlan,
       fit(){needsFirstFit=true;fitFirst();schedule();},
       focus(site,anchor) {
         if(disposed||!site)return;
@@ -2804,7 +2887,7 @@ function buildVisitIndex(visitRows){
 }
 function replaceData(siteRows,visitRows){
   // null keeps the current index. An empty array clears it.
-  if(siteRows)buildSiteIndex(siteRows);
+  if(siteRows){buildSiteIndex(siteRows);plans?.sync();}
   if(visitRows)buildVisitIndex(visitRows);
   if(!mapView&&el("app").hidden)return; // restoreView renders the initial filters once.
   filterSites(false);
@@ -2973,7 +3056,15 @@ function filterSites(reset=true){
   refreshMapLayers();
 }
 function refreshMapLayers(){
-  mapView?.update(hiddenView?[]:shown,visitStates);
+  if(!mapView)return;
+  const plan=plans?.state();
+  let mapped=hiddenView?[]:shown;
+  if(plan?.rows.length){
+    const extra=new Set(plan.rows.map(r=>r.site));
+    for(const s of mapped)extra.delete(s);
+    if(extra.size)mapped=mapped.concat([...extra]);
+  }
+  mapView.update(mapped,visitStates,plan);
 }
 function renderList(){
   const pages=Math.max(1,Math.ceil(shown.length/PAGE));
@@ -2986,7 +3077,10 @@ function renderList(){
     const last=byVisit.get(s.id)?.[0];
     const state=visitStates.get(s.id);
     const text=state?.revisit?'재방문 필요':last?'방문 '+last.date:'미방문';
-    return '<button class="siteRow" data-site="'+escapeText(s.id)+'"><strong>'+escapeText(s.name)+'</strong><small>'+escapeText(s.address||"주소 확인 필요")+'</small><span class="meta"><i class="dot '+(state?.revisit?'revisit':last?'yes':'no')+'"></i>'+escapeText(text)+' · '+escapeText(s.status)+'</span></button>';
+    const choosing=plans?.edits(), checked=plans?.has(s.id);
+    const pressed=choosing?' aria-pressed="'+!!checked+'"':'';
+    const badge=choosing?'<span class="planBadge">'+(checked?'✓ 선택됨':'+ 선택')+'</span>':'';
+    return '<button class="siteRow" data-site="'+escapeText(s.id)+'"'+pressed+'>'+badge+'<strong>'+escapeText(s.name)+'</strong><small>'+escapeText(s.address||"주소 확인 필요")+'</small><span class="meta"><i class="dot '+(state?.revisit?'revisit':last?'yes':'no')+'"></i>'+escapeText(text)+' · '+escapeText(s.status)+'</span></button>';
   }).join("")||'<p class="empty">조건에 맞는 현장이 없어요.</p>';
 }
 function isPendingVisit(visit){return !visit.siteId&&!visit.deletedSiteName;}
@@ -3419,6 +3513,29 @@ async function patchSite(id,expected,patch){
   if(current&&current.revision===expected)cachedSites.set(id,{...current,payload,revision:expected+1});
   repaintChanges({sitesChanged:true});queueRefresh();
 }
+function chooseSite(id,move=true,anchor=null){
+  if(plans?.edits())plans.pick(id,anchor);
+  else showDetail(id,move,anchor);
+}
+const plans = window.VisitAreas && window.VisitPlans?.create({
+  sites:()=>sites,site:id=>siteMap.get(id),revision:id=>revisions.get(id),today,
+  equal:sameJSON,notify,error:errorMessage,
+  detail:(id,anchor)=>showDetail(id,true,anchor),
+  refresh(){renderList();refreshMapLayers();},
+  prepare(){
+    hideDetail();
+    if(hiddenView){hiddenView=false;filterSites();}
+    if(mobile.matches&&!splitView.matches)panel(false);
+  },
+  fit(rows){requestAnimationFrame(()=>mapView?.fitPlan(rows));},
+  async save(batch){
+    const {error}=await db.rpc('fs_apply_sites',{batch});
+    if(error){queueRefresh();throw error;}
+    tableVersions.fs_sites++;
+    await loadData();
+  }
+});
+if(plans) el('planToggle').hidden=false;
 function installActions(){
   if(editInstalled)return;
   const getVersion=id=>revisions.get(id)||0;
@@ -3478,7 +3595,7 @@ async function start(user,force=false){
       url.searchParams.delete("issuer");history.replaceState(null,"",url);
     }
     el("gate").hidden=true;el("app").hidden=false;
-    mapView=window.FieldMap.start({viewport:view.viewport,onSelect:showDetail,describe:s=>'<strong>'+escapeText(s.name)+'</strong><p>'+escapeText(s.address)+'</p>'+s.contracts.slice(0,2).map(contractView).join("")});
+    mapView=window.FieldMap.start({viewport:view.viewport,onSelect:chooseSite,describe:s=>'<strong>'+escapeText(s.name)+'</strong><p>'+escapeText(s.address)+'</p>'+s.contracts.slice(0,2).map(contractView).join("")});
     restoreView(view);
     if(typeof pendingLocationImport!=="undefined" && pendingLocationImport && access.admin && !pendingLocationImport.started){
       pendingLocationImport.started=true;
@@ -3676,6 +3793,7 @@ el("gateLogout").onclick=el("logout").onclick=logout;
 el("gateRetry").onclick=()=>restoreSession(true);
 el("showList").onclick=()=>panel(true);el("hideList").onclick=()=>panel(false);
 function switchList(hidden){
+  if(hidden)plans?.close();
   hiddenView=hidden;
   for(const fid of filterIds)el(fid).value="";
   filterSites();el("results").scrollTop=0;
@@ -3688,7 +3806,7 @@ el("locateMe").onclick=async()=>{
   catch{notify("현재 위치를 확인하지 못했어요. 브라우저 위치 권한을 확인해 주세요.");}
   finally{button.disabled=false;}
 };
-el("results").onclick=e=>{const b=e.target.closest("[data-site]");if(b)showDetail(b.dataset.site);};
+el("results").onclick=e=>{const b=e.target.closest("[data-site]");if(b)chooseSite(b.dataset.site);};
 el("historyBtn").onclick=()=>openHistory();
 el("historyPending").onclick=()=>{pendingOnly=!pendingOnly;historyLimit=historyBatch;renderHistory();el("historyModal").scrollTop=0;};
 el("historyBody").onclick=e=>{
@@ -3715,7 +3833,7 @@ function showFullMap(){
   for(const id of filterIds)el(id).value="";
   filterSites();mapView?.fit();
 }
-el("reset").onclick=showFullMap;el("fullMap").onclick=()=>{hiddenView=false;showFullMap();};
+el("reset").onclick=showFullMap;el("fullMap").onclick=()=>{plans?.close();hiddenView=false;showFullMap();};
 el("exportAll").onclick=()=>exportData(true);el("exportFiltered").onclick=()=>exportData(false);
 function recheck(){if(mapView)queueRefresh();else if(currentUser)restoreSession(true);}
 window.addEventListener("pagehide",rememberView);

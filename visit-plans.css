@@ -1,0 +1,65 @@
+#mapPane { --route:#6030bf; --lavender:#f1ebff }
+#mapTools { align-items:flex-start; max-width:calc(100% - 74px) }
+#planSwitch { display:grid; gap:5px }
+#mapTools #planToggle { display:flex; align-items:center; justify-content:center; gap:5px; color:#5124ac }
+#planToggle svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round }
+#mapTools #planToggle[aria-pressed=true], #planBar .planPrimary { color:white; background:var(--route); border-color:var(--route) }
+#planBar { position:absolute; z-index:2; left:12px; bottom:32px; width:max-content; max-width:calc(100% - 76px);
+  background:#fff; border:1px solid #ded7ed; border-radius:13px; box-shadow:0 3px 18px #28144a29; padding:10px 12px; }
+#planBar :is(button,select), #planList :is(button,select) { width:auto; font-size:14px; min-height:36px; padding:6px 10px; white-space:nowrap }
+#planEdit,#planView { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+#planBar #planDates { color:#3f207f; font-weight:700; background:#f5f1ff; border-color:#e1d7f8; opacity:1 }
+#planDayText { color:var(--route); margin-right:4px; font-size:14px }
+#planNote { font-size:12px; line-height:1.45; color:#554f61; margin:6px 0 0; overflow-wrap:anywhere }
+#mapPane.planning #legend { display:none }
+#mapPane.planning #mapStatus { max-width:48% }
+#mapPane .planBubble { display:grid; gap:4px; min-width:158px; padding:2px; font-size:13px }
+.planBubble strong,.planGroupHead strong { color:#5220aa; font-size:14px }
+.planBubble small { color:#555; font-size:12px }
+#mapPane .planTarget { display:block; text-align:left; margin-top:5px; padding:7px 8px; width:100%; font-size:13px }
+#planListDialog { width:540px }
+#planDateDialog { width:380px }
+#planDateDialog input { color:black; font-size:16px; min-height:44px }
+#planDateDialog p,#planListHint { font-size:13px; color:#56505c }
+#planDateForm .row { margin-top:20px }
+#planDateForm button { min-width:82px }
+#planDateForm .primary { background:#6030bf; border-color:#6030bf }
+#planList { max-height:60dvh; overflow:auto; overscroll-behavior:contain }
+.planGroupHead { background:#f4efff; padding:10px 12px; color:#423458; font-size:13px; border-radius:8px }
+.planItem { display:flex; align-items:center; gap:6px; padding:10px 0; border-bottom:1px solid #eee }
+#planList .planInfo { flex:1; text-align:left; min-width:0; overflow-wrap:anywhere; white-space:normal; border:none; padding:0 3px; font-size:14px }
+.planInfo small { display:block; color:#686868; font-size:12px; font-weight:400 }
+.planStage,.planBadge { color:#5124ac; font-size:12px; background:#f1ebff; padding:3px 6px; border-radius:6px; white-space:nowrap }
+.siteRow .planBadge { display:inline-block; margin-bottom:4px }
+.siteRow[aria-pressed=true] { box-shadow:inset 4px 0 #6634cd; background:#f5f1ff }
+#workspace:has(.planning) #sync { bottom:auto; top:110px }
+#mapPane.planning #map > div:has(.planBubble) { z-index:4 !important }
+@media(max-width:960px) {
+  #planBar { left:7px; bottom:29px; padding:8px; max-width:calc(100% - 57px) }
+  #planBar :is(button,select),#planList :is(button,select) { font-size:12px; padding:5px 7px }
+  #planDayText { font-size:13px }
+  #planBar #planNote { font-size:11px }
+  #mapPane #mapStatus,.splitView #mapPane #mapStatus { top:106px; right:7px; max-width:70% }
+  #mapTools { gap:4px }
+  #mapTools #planToggle { gap:3px }
+  #planEdit { display:grid; grid-template-columns:1fr auto auto }
+  #planDayText { grid-column:1/-1 }
+  #planBar #planEdit button { min-width:52px }
+  #planBar #planView { display:grid; grid-template-columns:1fr auto; align-items:stretch }
+  #planView #planNew:last-child { grid-column:1/-1 }
+  #planView #planEditDay:not([hidden]) + #planNew { grid-column:auto }
+  #planBar #planDates { max-width:100%; min-width:0; width:100% }
+  #planView:has(#planCount[hidden]) #planDates { display:none }
+}
+@media(max-width:370px) {
+  #planBar { width:calc(100% - 55px); padding:6px }
+  #planBar :is(button,select) { padding:4px; font-size:11px }
+  #planBar #planEdit button { min-width:42px }
+  #planList :is(button,select) { padding:4px }
+  #planList .planInfo { font-size:12px }
+}
+@media(max-height:510px) {
+  #planBar { padding:6px; bottom:22px }
+  #planNote { display:none }
+  #planList { max-height:51dvh }
+}
